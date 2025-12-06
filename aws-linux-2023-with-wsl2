@@ -76,10 +76,11 @@ wsl -d AmazonLinux2023
 ### 8. Update Amazon Linux
 Inside Linux:
 ```bash
-sudo dnf upgrade -y
-sudo dnf update -y
-sudo dnf clean all
-sudo dnf makecache
+dnf upgrade -y
+dnf update -y
+dnf clean all
+dnf makecache
+
 ```
 
 ---
