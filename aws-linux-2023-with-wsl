@@ -1,0 +1,155 @@
+Here’s a **complete consolidated guide** for setting up Amazon Linux 2023 on WSL2, including manual steps and a PowerShell automation script.  
+
+---
+
+# 📘 Amazon Linux 2023 on WSL2 – Full Setup Guide
+
+## 🔧 Manual Steps
+
+### 1. Clean up existing image
+If you already have an Amazon Linux 2023 WSL instance, remove it:
+```powershell
+wsl --unregister AmazonLinux2023
+```
+
+### 2. Create local folders
+```powershell
+mkdir C:\wsl
+mkdir C:\wsl\AL2023
+```
+
+### 3. Download the Amazon Linux 2023 image
+Download the latest `.tar.xz` file from [Amazon Linux 2023 official download page](https://docs.aws.amazon.com/linux/al2023/ug/outside-ec2-download.html).  
+Save it to `C:\wsl\AL2023`.
+
+Example:
+```powershell
+Invoke-WebRequest -Uri "https://cdn.amazonlinux.com/al2023/os-images/2023.9.20251117.1/container/al2023-container-2023.9.20251117.1-x86_64.tar.xz" -OutFile "C:\wsl\AL2023\al2023-container-2023.9.20251117.1-x86_64.tar.xz"
+```
+
+### 4. Install the image into WSL2
+```powershell
+wsl --import AmazonLinux2023 C:\wsl\AL2023 C:\wsl\AL2023\al2023-container-2023.9.20251117.1-x86_64.tar.xz --version 2
+```
+
+### 5. Change root password
+Launch the distro:
+```powershell
+wsl -d AmazonLinux2023 -u root
+```
+
+Inside Linux:
+```bash
+passwd
+```
+Enter a new root password.
+
+### 6. Add new user `sri` with admin rights
+Inside Linux (as root):
+```bash
+useradd -m -G wheel sri
+echo "sri:Sairam@30Sri" | chpasswd
+echo "%wheel ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/90-wheel
+chmod 440 /etc/sudoers.d/90-wheel
+```
+
+### 7. Configure default user and fix mount warnings
+Edit `/etc/wsl.conf`:
+```bash
+cat <<EOF > /etc/wsl.conf
+[automount]
+enabled = true
+options = "metadata"
+mountFsTab = false
+
+[user]
+default=sri
+EOF
+```
+
+Restart distro:
+```powershell
+wsl --terminate AmazonLinux2023
+wsl -d AmazonLinux2023
+```
+
+### 8. Update Amazon Linux
+Inside Linux:
+```bash
+sudo dnf upgrade -y
+sudo dnf update -y
+sudo dnf clean all
+sudo dnf makecache
+```
+
+---
+
+## ⚙️ PowerShell Automation Script
+
+Here’s a script that automates all the above steps:
+
+```powershell
+# ================================
+# Amazon Linux 2023 WSL2 Setup Script
+# ================================
+
+# 1. Clean up existing image
+wsl --unregister AmazonLinux2023
+
+# 2. Create local folders
+New-Item -ItemType Directory -Force -Path "C:\wsl\AL2023"
+
+# 3. Download latest Amazon Linux 2023 image
+$alUrl = "https://cdn.amazonlinux.com/al2023/os-images/2023.9.20251117.1/container/al2023-container-2023.9.20251117.1-x86_64.tar.xz"
+$alFile = "C:\wsl\AL2023\al2023-container-2023.9.20251117.1-x86_64.tar.xz"
+Invoke-WebRequest -Uri $alUrl -OutFile $alFile
+
+# 4. Import into WSL2
+wsl --import AmazonLinux2023 C:\wsl\AL2023 $alFile --version 2
+
+# 5. Configure inside Linux
+wsl -d AmazonLinux2023 -u root -- bash -c "
+dnf install -y util-linux sudo vim git curl wget unzip tar iproute &&
+echo 'root:NewRootPassword123' | chpasswd &&
+useradd -m -G wheel sri &&
+echo 'sri:Sairam@30Sri' | chpasswd &&
+echo '%wheel ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/90-wheel &&
+chmod 440 /etc/sudoers.d/90-wheel &&
+cat <<EOF > /etc/wsl.conf
+[automount]
+enabled = true
+options = metadata
+mountFsTab = false
+
+[user]
+default=sri
+EOF
+"
+
+# 6. Restart distro
+wsl --terminate AmazonLinux2023
+wsl -d AmazonLinux2023
+
+# 7. Update Amazon Linux
+wsl -d AmazonLinux2023 -u sri -- bash -c "
+sudo dnf upgrade -y &&
+sudo dnf update -y &&
+sudo dnf clean all &&
+sudo dnf makecache
+"
+```
+
+---
+
+## ✅ Summary
+- Clean up old image with `wsl --unregister`
+- Create folders for WSL and Amazon Linux
+- Download and import the latest Amazon Linux 2023 tarball
+- Change root password
+- Add user `sri` with password `Sairam@30Sri` and admin rights
+- Configure `/etc/wsl.conf` to fix mount warnings and set default user
+- Update the system with `dnf`
+
+---
+
+Would you like me to also add a **scheduled weekly update task** (Windows Task Scheduler + PowerShell) so your Amazon Linux WSL automatically runs `dnf upgrade -y` once a week?
